@@ -1,0 +1,118 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Gestion des chantiers - J4R{% endblock %}
+
+{% block body %}
+{% set badge_classes = {
+    'Terminé': 'bg-success',
+    'En cours': 'bg-primary',
+    'En attente': 'bg-warning text-dark',
+} %}
+
+<div class="min-vh-100">
+
+    <header class="bg-white py-3 shadow-sm border-bottom">
+        <div class="container d-flex justify-content-between align-items-center">
+            <div class="d-flex align-items-center gap-3">
+                <div>
+                    <img src="{{ asset('images/j4r-logo.png') }}" alt="J4R Échafaudages"
+                     style="height: 60px; width: auto;"
+                    >
+                </div>
+            </div>
+
+            <span class="badge bg-primary px-3 py-2">
+                {{ chantiers|length }} chantiers
+            </span>
+        </div>
+    </header>
+
+    <main class="container py-5">
+        <div class="mb-5">
+            <h1 class="fw-bold mb-2">Suivi des chantiers</h1>
+            <p class="text-muted mb-0">
+                Consultez les chantiers, leur état d’avancement et les équipements associés.
+            </p>
+        </div>
+
+        <div class="row g-4">
+
+            {# Liste des chantiers et de leurs équipements associés. #}
+            {% for chantier in chantiers %}
+                <div class="col-12">
+                    <div class="card border-0 shadow-sm">
+
+                        <div class="card-body p-4">
+
+                            <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+
+                                <div>
+                                    <h2 class="h4 fw-bold mb-1">
+                                        {{ chantier.nom }}
+                                    </h2>
+
+                                    <div class="text-muted">
+                                        {{ chantier.adresse }}
+                                    </div>
+                                </div>
+
+                                <span
+                                    id="statut-{{ chantier.id }}"
+                                    class="badge {{ badge_classes[chantier.statut.value] }} fs-6 px-3 py-2"
+                                >
+                                    {{ chantier.statut.value }}
+                                </span>
+
+                            </div>
+
+                            <div class="row mb-4">
+
+                                <div class="col-md-4">
+                                    <div class="text-muted small text-uppercase fw-semibold">
+                                        Date de début
+                                    </div>
+
+                                    <div class="fw-semibold">
+                                        {{ chantier.dateDebut|date('d/m/Y') }}
+                                    </div>
+                                </div>
+
+                                <div class="col-md-8 mt-3 mt-md-0">
+                                    <div class="text-muted small text-uppercase fw-semibold mb-2">
+                                        Équipements
+                                    </div>
+
+                                    <div class="d-flex flex-wrap gap-2">
+                                        {% for equipement in chantier.equipements %}
+                                            <span class="badge rounded-pill text-bg-light border px-3 py-2">
+                                                {{ equipement.nom }}
+                                                <span class="text-muted">
+                                                    stock : {{ equipement.quantite }}
+                                                </span>
+                                            </span>
+                                        {% else %}
+                                            <span class="text-muted">
+                                                Aucun équipement
+                                            </span>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+            {% else %}
+                <div class="col-12">
+                    <div class="alert alert-info">
+                        Aucun chantier disponible.
+                    </div>
+                </div>
+            {% endfor %}
+
+        </div>
+    </main>
+
+</div>
+{% endblock %}

@@ -1,3 +1,12 @@
 body {
-    background-color: skyblue;
+    background-color: #f3f5f7;
+}
+
+.btn-primary,
+.badge.bg-primary {
+    --bs-btn-bg: #10a9d5;
+    --bs-btn-border-color: #10a9d5;
+    --bs-btn-hover-bg: #0e97be;
+    --bs-btn-hover-border-color: #0e97be;
+    background-color: #10a9d5;
 }

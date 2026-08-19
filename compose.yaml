@@ -1,20 +1,39 @@
-
 services:
-###> doctrine/doctrine-bundle ###
-  database:
-    image: postgres:${POSTGRES_VERSION:-16}-alpine
+  php:
+    build: .
+    working_dir: /app
+    # Le serveur du Symfony CLI route les URL vers le front controller, ce qu'AssetMapper attend.
+    command: symfony server:start --port=8000 --no-tls --allow-all-ip --no-workers
+    user: "${UID:-1000}:${GID:-1000}"
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-app}
-      # You should definitely change the password in production
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-!ChangeMe!}
-      POSTGRES_USER: ${POSTGRES_USER:-app}
+      DATABASE_URL: "mysql://${MYSQL_USER:-app}:${MYSQL_PASSWORD:-app}@database:3306/${MYSQL_DATABASE:-gestion_chantiers}?serverVersion=10.11.2-MariaDB&charset=utf8mb4"
     volumes:
-      - database_data:/var/lib/postgresql/data:rw
-      # You may use a bind-mounted host directory instead, so that it is harder to accidentally remove the volume and lose all your data!
-      # - ./docker/db/data:/var/lib/postgresql/data:rw
-###< doctrine/doctrine-bundle ###
+      - .:/app
+    ports:
+      - "8000:8000"
+    depends_on:
+      database:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "php -r \"exit(@fsockopen('localhost', 8000) ? 0 : 1);\""]
+      interval: 2s
+      retries: 15
+
+  database:
+    image: mariadb:10.11
+    environment:
+      MARIADB_DATABASE: ${MYSQL_DATABASE:-gestion_chantiers}
+      MARIADB_USER: ${MYSQL_USER:-app}
+      MARIADB_PASSWORD: ${MYSQL_PASSWORD:-app}
+      MARIADB_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+    volumes:
+      - database_data:/var/lib/mysql:rw
+    ports:
+      - "3306:3306"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      retries: 20
 
 volumes:
-###> doctrine/doctrine-bundle ###
   database_data:
-###< doctrine/doctrine-bundle ###

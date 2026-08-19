@@ -28,6 +28,14 @@
     </header>
 
     <main class="container py-5">
+        {# Message dynamique affiché après une requête AJAX (voir assets/chantier.js). #}
+        <div
+            id="ajax-message"
+            class="alert d-none"
+            role="alert"
+            aria-live="polite"
+        ></div>
+
         <div class="mb-5">
             <h1 class="fw-bold mb-2">Suivi des chantiers</h1>
             <p class="text-muted mb-0">
@@ -98,6 +106,21 @@
                                     </div>
                                 </div>
 
+                            </div>
+
+                            <hr>
+
+                            <div class="d-flex justify-content-end">
+                                {# Le clic déclenche une requête AJAX, voir assets/chantier.js. #}
+                                <button
+                                    type="button"
+                                    class="btn {{ chantier.estTermine ? 'btn-outline-secondary' : 'btn-primary' }} js-statut"
+                                    data-chantier-id="{{ chantier.id }}"
+                                    data-statut="{{ chantier.statut.value }}"
+                                    data-csrf-token="{{ csrf_token('chantier_statut_' ~ chantier.id) }}"
+                                >
+                                    {{ chantier.estTermine ? 'Rouvrir le chantier' : 'Marquer comme terminé' }}
+                                </button>
                             </div>
 
                         </div>

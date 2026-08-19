@@ -4,6 +4,8 @@ namespace App\Entity;
 
 use App\Enum\StatutChantier;
 use App\Repository\ChantierRepository;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
@@ -26,6 +28,18 @@ class Chantier
 
     #[ORM\Column(length: 20, enumType: StatutChantier::class)]
     private ?StatutChantier $statut = null;
+
+    /**
+     * @var Collection<int, Equipement>
+     */
+    #[ORM\ManyToMany(targetEntity: Equipement::class, inversedBy: 'chantiers')]
+    private Collection $equipements;
+    
+    public function __construct()
+    {
+        // Initialise la collection pour éviter une valeur null.
+        $this->equipements = new ArrayCollection();
+    }
 
     public function getId(): ?int
     {
@@ -76,6 +90,35 @@ class Chantier
     public function setStatut(StatutChantier $statut): static
     {
         $this->statut = $statut;
+
+        return $this;
+    }
+
+    public function estTermine(): bool
+    {
+        return StatutChantier::TERMINE === $this->statut;
+    }
+
+    /**
+     * @return Collection<int, Equipement>
+     */
+    public function getEquipements(): Collection
+    {
+        return $this->equipements;
+    }
+
+    public function addEquipement(Equipement $equipement): static
+    {
+        if (!$this->equipements->contains($equipement)) {
+            $this->equipements->add($equipement);
+        }
+
+        return $this;
+    }
+
+    public function removeEquipement(Equipement $equipement): static
+    {
+        $this->equipements->removeElement($equipement);
 
         return $this;
     }

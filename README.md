@@ -8,10 +8,12 @@ Mini-application de gestion de chantiers développée avec Symfony 6.4 dans le c
 - Affichage des équipements associés à chaque chantier
 - Gestion du statut des chantiers (« En attente », « En cours », « Terminé »)
 - Passage d'un chantier au statut « Terminé »
-- Possibilité d'annuler l'action et de revenir au statut « En attente »
+- Réouverture d'un chantier terminé, qui repart « En cours »
 - Mise à jour du statut en AJAX sans rechargement de la page
 - Protection CSRF des actions de changement de statut
+- Gestion des échecs AJAX : message lisible, statut affiché restauré
 - Données de démonstration avec Doctrine Fixtures
+- Test fonctionnel de l'endpoint de changement de statut (`make test`)
 
 ## Technologies utilisées
 
@@ -62,6 +64,15 @@ conteneur) et `--no-tls` évite d'avoir à installer un certificat local.
 La relation entre `Chantier` et `Equipement` a été modélisée en `ManyToMany` : un chantier peut
 nécessiter plusieurs équipements, et un même type d'équipement peut être associé à plusieurs chantiers.
 
+Le sujet place `quantite` sur `Equipement` : c'est donc un **stock global**, et non une quantité par
+chantier — deux chantiers utilisant le même échafaudage affichent la même valeur. L'interface le
+libelle « stock » pour éviter le contresens. Une quantité par chantier demanderait une entité pivot
+`ChantierEquipement`, ce qui sortirait du modèle décrit dans l'énoncé.
+
+Rouvrir un chantier terminé le repasse « En cours » et non « En attente » : le travail déjà réalisé
+ne disparaît pas. Les trois statuts passent par un seul endpoint, qui valide le statut demandé
+contre l'énumération `StatutChantier`.
+
 ## Prérequis
 
 - Docker et Docker Compose
@@ -91,16 +102,10 @@ http://localhost:8000
 | Commande | Description |
 | --- | --- |
 | `make install` | Installe et démarre toute l'application |
-| `make build` | Construit l'image PHP (PHP 8.3 + Composer + Symfony CLI) |
 | `make start` | Démarre les conteneurs |
 | `make stop` | Arrête les conteneurs |
 | `make db-init` | Vide la base de données et recharge les fixtures |
-| `make migrate` | Exécute les migrations |
-| `make fixtures` | Recharge les données de démonstration |
-| `make shell` | Ouvre un shell dans le conteneur PHP |
-| `make logs` | Affiche les logs des conteneurs |
-| `make clean` | Supprime `vendor/`, le cache et les assets compilés |
-| `make help` | Liste les commandes disponibles |
+| `make test` | Prépare la base de test et exécute la suite PHPUnit |
 
 La console Symfony et Composer s'utilisent depuis le conteneur, qui embarque les deux outils :
 
@@ -127,27 +132,50 @@ est servie en `https`, et l'appel du toolbar vers `/_wdt/<token>` est bloqué pa
 
 ## Fonctionnement AJAX
 
-Chaque bouton porte les données nécessaires à l'appel : `data-chantier-id`, `data-action`
-(`terminer` ou `annuler`) et `data-csrf-token`.
+Chaque bouton porte les données nécessaires à l'appel : `data-chantier-id`, `data-statut` (le statut
+courant) et `data-csrf-token`.
 
 Au clic (`assets/chantier.js`) :
 
-1. `fetch()` envoie une requête `POST` sur `/chantier/{id}/{action}` avec le token CSRF en en-tête.
-2. Le contrôleur valide le token, met à jour le chantier avec Doctrine et retourne du JSON.
-3. Le JavaScript met à jour le badge de statut et le bouton dans le DOM.
+1. `fetch()` envoie un `POST` sur `/chantier/{id}/statut`, avec le statut cible en JSON et le token
+   CSRF en en-tête.
+2. Le contrôleur valide le token et le statut, met à jour le chantier avec Doctrine et répond en
+   JSON.
+3. Le JavaScript met à jour le badge et le bouton dans le DOM.
 
-La page n'est donc jamais rechargée. En cas d'erreur, le message renvoyé par le serveur est affiché
-dans l'alerte en haut de page.
+La page n'est donc jamais rechargée.
+
+### Si la requête échoue
+
+Le contrôleur traite lui-même tous les cas prévus et répond en JSON avec le code HTTP
+correspondant. Une exception imprévue reste gérée par Symfony, qui renvoie alors une page HTML.
+
+C'est pourquoi la réponse est parsée défensivement côté client : si le corps n'est pas du JSON, le
+JavaScript ne l'affiche jamais tel quel et retombe sur un message choisi d'après le code HTTP. Dans
+tous les cas, le bouton retrouve son état d'origine et l'alerte affiche un message en français :
+
+| Situation | Réponse | Message affiché |
+| --- | --- | --- |
+| Token CSRF absent ou expiré | `403` JSON | Votre session a expiré. Rechargez la page. |
+| Chantier inexistant | `404` JSON | Ce chantier n'existe plus. Rechargez la page. |
+| Statut inconnu ou corps JSON invalide | `400` JSON | Requête invalide. Rechargez la page. |
+| Écriture en base impossible | `500` JSON, erreur loguée | La mise à jour n'a pas pu être enregistrée. |
+| Erreur imprévue | page HTML de Symfony | La mise à jour a échoué. Réessayez dans un instant. |
+| Réseau coupé, serveur arrêté | `fetch` rejeté | Connexion au serveur impossible. |
+| Pas de réponse en 10 s | `AbortController` | Le serveur n'a pas répondu à temps. |
+
+Pendant l'appel, le bouton est désactivé et affiche un spinner, ce qui évite aussi les double-clics.
 
 | Fichier | Rôle |
 | --- | --- |
-| `src/Controller/ChantierController.php` | Liste des chantiers et endpoints JSON de changement de statut |
+| `src/Controller/ChantierController.php` | Liste des chantiers et endpoint JSON de changement de statut |
 | `templates/chantier/index.html.twig` | Affichage des cartes chantier et des boutons |
 | `assets/app.js` | Point d'entrée AssetMapper : importe le CSS et `chantier.js` |
 | `assets/chantier.js` | Appel AJAX et mise à jour du DOM |
 | `assets/styles/app.css` | Quelques surcharges de couleurs Bootstrap |
 | `importmap.php` | Déclaration de l'entrypoint `app` à AssetMapper |
 | `Dockerfile` / `compose.yaml` | Image PHP (PHP 8.3 + Composer + Symfony CLI) et services |
+| `tests/Controller/ChantierControllerTest.php` | Test fonctionnel de l'endpoint de changement de statut |
 
 ## Données de démonstration
 
@@ -158,3 +186,13 @@ make db-init
 ```
 
 > Attention : cette commande supprime la base existante avant de recharger les fixtures.
+
+## Tests
+
+```bash
+make test
+```
+
+La cible crée la base de test (`gestion_chantiers_test`), joue les migrations puis lance PHPUnit.
+Le test fonctionnel couvre le chemin nominal de l'endpoint AJAX : un POST muni d'un token CSRF
+valide renvoie bien du JSON et le nouveau statut est effectivement enregistré en base.
